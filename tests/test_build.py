@@ -843,7 +843,8 @@ FOUND = {"dates": {_d(2026, 9, 7), _d(2025, 9, 8), _d(2027, 9, 6), _d(2024, 2, 1
 
 
 def test_association_page_in_three_languages():
-    de = b.association_page("de", members=291, found=FOUND)
+    day = _d(2026, 12, 7)   # the page folds by age, so the test must not depend on the real date
+    de = b.association_page("de", members=291, found=FOUND, today=day)
     assert "<h1>Das grösste Innovationsnetzwerk im Schweizer Agro-Food-Sektor.</h1>" in de
     assert "291 Mitglieder aus Forschung" in de and 'aria-current="page">Verein</a>' in de
     assert 'data-doc="ga-2026-minutes"' in de and 'data-doc="annual-report-2022" data-public' in de
@@ -858,14 +859,19 @@ def test_association_page_in_three_languages():
     assert 'href="../team/#h-board"' in de and "association.js" in de and "One Planetary Health" in de
     assert "\u2014" not in de and "EIT" not in de
     assert "Wissenschaftsrat" not in de   # removed from the bodies (Lucas, 7 December 2026)
-    fr = b.association_page("fr", found=FOUND)
+    fr = b.association_page("fr", found=FOUND, today=day)
     assert "Assemblée des membres" in fr and "{n} membres issus" not in fr and "Membres issus de la recherche" in fr
     assert "massgebend" not in fr
-    en = b.association_page("en")
+    en = b.association_page("en", today=day)
     assert "The largest innovation network in Swiss agro-food." in en and "1 September" not in en
     assert "7 September 2026 &middot; PROGR Turnhalle, Bern" in en
     # members-only documents carry no file link in the page, only a key
     assert "01XDQB3E" not in de + fr + en and "sharepoint" not in (de + fr + en).lower()
+
+
+def test_association_page_folds_reports_by_the_given_year():
+    for day, label in ((_d(2026, 12, 31), "2016 bis 2022"), (_d(2027, 1, 1), "2016 bis 2023")):
+        assert f"Ältere anzeigen ({label})" in b.association_page("de", found=FOUND, today=day)
 
 
 def test_privacy_mentions_association_documents():
@@ -898,7 +904,7 @@ def test_assemblies_of_a_grouped_year_form_one_entry():
     found = {"dates": {_d(2013, 4, 17), _d(2013, 12, 18), _d(2014, 5, 20), _d(2014, 12, 3)},
              "docs": {_d(2013, 4, 17): [dict(key="ga-20130417-minutes", kind="minutes", public=False)],
                       _d(2013, 12, 18): [dict(key="ga-20131218-slides", kind="slides", public=False)]}}
-    de = b.association_page("de", found=found)
+    de = b.association_page("de", found=found, today=_d(2026, 12, 7))
     gas = de.split('<details class="as-older">')[1].split("</details>")[0]   # older than 3 years: drop-down
     assert "Ältere anzeigen (2013 bis 2023)" in gas
     assert gas.count('<div class="as-ga-year">2013</div>') == 1 and gas.count('<div class="as-ga-year">2014</div>') == 2

@@ -2203,7 +2203,7 @@ def fmt_long(d: date, lang: str) -> str:
 
 
 def association_page(lang: str = "en", cfg: dict | None = None, members: int = 0,
-                     found: dict | None = None, linked: dict | None = None) -> str:
+                     found: dict | None = None, linked: dict | None = None, today: date | None = None) -> str:
     """/<lang>/association/: the association (values, purpose, bodies, funding), the charter (One Planetary
     Health), how the members' assembly works with every past assembly, and the documents (config/association.json).
     Minutes and financial papers of the assemblies open for members only (deck function, events.member_doc).
@@ -2263,8 +2263,9 @@ def association_page(lang: str = "en", cfg: dict | None = None, members: int = 0
         return (f'<p class="as-ga-when">{esc(fmt_long(d, lang))}{" &middot; " + L(place) if place else ""}</p>'
                 f'<p class="as-ga-docs">{"".join(docs)}</p>')
 
+    today = today or date.today()
     listed = {a["date"] for a in cfg["assemblies"]}
-    extra = [{"date": d.isoformat()} for d in found["dates"] if d.isoformat() not in listed and d <= date.today()]
+    extra = [{"date": d.isoformat()} for d in found["dates"] if d.isoformat() not in listed and d <= today]
     # one entry per assembly; the years in "group_years" (2013: five meetings) as one entry with every date
     grouped = set(cfg.get("group_years", []))
     entries: list[tuple[int, list[dict]]] = []
@@ -2275,7 +2276,6 @@ def association_page(lang: str = "en", cfg: dict | None = None, members: int = 0
         else:
             entries.append((y, [a]))
     # Anything older than three years folds into a drop-down to save space (Lucas, 7 December 2026)
-    today = date.today()
     cutoff = today.replace(year=today.year - 3, day=28 if (today.month, today.day) == (2, 29) else today.day)
 
     def older(rows: list[str], years: list[int], tag: str, cls: str) -> str:
@@ -2714,7 +2714,7 @@ def build(out: Path, events: list[dict], today: date, attending: dict | None = N
     for lang in LANGS:
         pages = {"": home_page(events, today, lang=lang), "services/": services_page(lang=lang),
                  "team/": team_page(lang), "membership/": membership_page(lang), "imprint/": imprint_page(lang),
-                 "members/": members_page(lang, m_tiles, m_count), "newsletter/": newsletter_page(lang), "association/": association_page(lang, members=m_count, found=assemblies, linked=linked)}
+                 "members/": members_page(lang, m_tiles, m_count), "newsletter/": newsletter_page(lang), "association/": association_page(lang, members=m_count, found=assemblies, linked=linked, today=today)}
         for k in service_ids():
             pages[f"services/{k}/"] = service_page(k, lang=lang)
         for path, html_text in pages.items():
