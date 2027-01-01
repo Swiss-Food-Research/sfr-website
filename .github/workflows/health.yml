@@ -19,10 +19,12 @@ jobs:
       - name: Deck function and Microsoft connection
         run: |
           base="https://iudsjtrdtncqqhswcnfu.supabase.co/functions/v1/deck"
-          echo "health: $(curl -s -m 30 "$base?health=1")"
+          # Retried: one slow answer failed the run on 1 January 2027 although the function was well.
+          health=$(curl -s -m 30 --retry 2 --retry-all-errors "$base?health=1") || true
+          echo "health: $health"
           code=$(curl -s -o /dev/null -w '%{http_code}' -m 30 "$base?id=00000000-0000-0000-0000-000000000000")
           echo "signed-out deck request returns HTTP $code (expect 401)"
-          curl -s -m 30 "$base?health=1" | grep -q '"graph":"ok"'
+          echo "$health" | grep -q '"graph":"ok"'
 
   newsletter:
     # The two n8n webhooks of the newsletter sign-up answer: a bot-like entry (hidden field filled) gets the silent
