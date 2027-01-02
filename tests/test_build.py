@@ -585,6 +585,32 @@ def test_new_pages_are_counted_and_kinds_agree():
     assert "switches between German, French and English" in b.privacy_page()
 
 
+def test_marked_links_follow_one_rule():
+    import re
+    from pathlib import Path
+    js = (b.ROOT / "static" / "app.js").read_text()
+    fn = Path("supabase/functions/metric/index.ts").read_text()
+    mig = Path("supabase/migrations/20270102a_marked_links.sql").read_text()
+    lists = [set(re.findall(r'"([a-z]+)"', x.split(start)[1].split("]")[0]))
+             for x, start in ((js, "var CHANNELS = ["), (fn, "const CHANNELS = new Set(["))]
+    assert lists[0] == lists[1] and {"newsletter", "linkedin"} <= lists[0]
+    assert all(re.fullmatch("[a-z]{2,24}", c) for c in lists[0])
+    rules = [re.search(p, x).group(1) for p, x in ((r"c: /(.+?)/\.test", js), (r"CAMPAIGN = /(.+?)/;", fn), (r"campaign ~ '(.+?)'", mig))]
+    assert rules[0] == rules[1] == rules[2]
+    ok = re.compile(rules[0])
+    assert ok.match("270204-ffs") and ok.match("270204-ffs-0104")
+    for bad in ("first-last", "270204-FFS", "270204-ffs<script>", "270204-" + "a" * 40, "0791234567", ""):
+        assert not ok.match(bad), bad
+    page = b.privacy_page()
+    assert "marked link" in page and "registrations finished in the form" in page
+
+
+def test_finished_registrations_are_counted_without_their_content():
+    js = (b.ROOT / "static" / "app.js").read_text()
+    assert 'function finished() { track("registered", mSlug); }' in js      # takes no argument: the report holds entries
+    assert 'window.tito("on:registration:finished", finished)' in js and "onOrderComplete: finished" in js
+
+
 # --------------------------------------------------------------------------- steering boards from monday
 
 class _FakeMonday:

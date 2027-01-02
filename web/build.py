@@ -1725,7 +1725,8 @@ sends nothing anywhere.</p>
 
 <h2>Usage counting</h2>
 <p>To learn which events and services interest visitors, the website counts a few actions: page views,
-clicks on Register, ads shown and clicked, clicks on email buttons and on the home page's buttons, whether the home
+clicks on Register, registrations finished in the form on an event page (only that one was finished, never who registered
+or what was entered), ads shown and clicked, clicks on email buttons and on the home page's buttons, whether the home
 page's newsletter pop-up was shown, used or closed, the questions chosen,
 services opened and buttons used on the services page, whether the 1:1 booking calendar was opened (home and services
 pages), searches and filters on the events list,
@@ -1737,7 +1738,8 @@ Radicle \u2013 Knowledge the topics opened and how often the quick search and th
 Pulse the stories opened, clicks to the original reports, Useful votes, and the filters and search terms used.</p>
 <p>Each count holds only the time, the page, the action, a short reference (for example the event, the ad, the Pulse story
 or a search term), the visitor's role (visitor, participant, member or staff), the website the visitor
-came from (domain only) and whether the device is mobile. No IP address, email address, cookie or
+came from (domain only), whether the device is mobile and, if you followed a marked link, our name for the post or
+mailing and its channel (for example "linkedin"). That name is the same for everybody who gets the link. No IP address, email address, cookie or
 identifier is stored, so counts cannot be linked to a person or to each other. Text typed into
 Radicle \u2013 Knowledge, including project ideas, is never counted. Counts are deleted after 13 months.
 Only {ORG} staff can see the totals.</p>

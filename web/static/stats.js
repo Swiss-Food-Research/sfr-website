@@ -237,7 +237,14 @@
             { label: "Views", num: true, get: function (r) { return fmt(r.views); } }
           ], d.sources || [], "No visits from other websites in this period."),
           card("Devices", dl([["Desktop", dev.desktop], ["Mobile", dev.mobile]]))
-        ])]
+        ]) +
+        table("Marked links: posts and mailings", [
+          { label: "Post or mailing", get: function (r) { return r.campaign || "(no name)"; } },
+          { label: "Channel", get: function (r) { return r.channel || "(no channel)"; } },
+          { label: "Views", num: true, get: function (r) { return fmt(r.views); } },
+          { label: "Register clicks", num: true, get: function (r) { return fmt(r.registers); } },
+          { label: "Registrations finished", num: true, get: function (r) { return fmt(r.registered); } }
+        ], d.marked || [], "No visits from marked links in this period.")]
     ];
     var open = {};   // keep open sections open when the period changes
     Array.prototype.forEach.call(out.querySelectorAll("details[data-sec]"), function (x) { open[x.getAttribute("data-sec")] = x.open; });
