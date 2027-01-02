@@ -1,6 +1,7 @@
 // SFR hub usage counting. Browsers send small batches with navigator.sendBeacon (text/plain, so no
 // preflight). Stored per action: time, kind, page path, a short reference, the visitor's role,
-// the referring domain and mobile or not. No IP address, email, cookie or visitor id is stored.
+// the referring domain, mobile or not and, from a marked link, our name of the post or mailing and its
+// channel. No IP address, email, cookie or visitor id is stored.
 // Rows older than 13 months are purged nightly (events.purge_old_usage).
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
@@ -9,8 +10,13 @@ import postgres from "npm:postgres@3.4.5";
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { max: 2, prepare: false });
 const KINDS = new Set(["view", "register", "ad_view", "ad_click", "mail_click", "search", "filter",
   "kn_topic", "kn_search", "kn_finder", "home_click", "booking_open", "svc_click",
-  "pl_story", "pl_source", "pl_vote", "pl_filter", "pl_search", "team_click", "membership_click", "lang_switch", "member_click"]);
+  "pl_story", "pl_source", "pl_vote", "pl_filter", "pl_search", "team_click", "membership_click", "lang_switch", "member_click",
+  "registered"]);
 const ROLES = new Set(["visitor", "participant", "member", "staff"]);
+// Marked links: a name such as 270204-ffs-0104 (event date, event, day of the post) and a channel from this
+// list. The same rule and list stand in web/static/app.js; a test keeps them equal.
+const CAMPAIGN = /^\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])-[a-z][a-z0-9]{1,11}(-\d{4})?$/;
+const CHANNELS = new Set(["linkedin", "newsletter", "website", "partner", "association", "media", "print", "personal", "members", "invitation"]);
 const BOT = /bot|crawl|spider|slurp|headless|lighthouse|preview|facebookexternalhit|embedly|monitor/i;
 const HOSTS = /^(swiss-food-research\.github\.io|foodinnovation\.github\.io|hub\.swissfoodresearch\.ch|www\.swissfoodresearch\.ch|localhost(:\d+)?)$/;
 // pages that may send counts: the hub's addresses, and www for the planned domain move
@@ -36,7 +42,9 @@ export function clean(e: Record<string, unknown>) {
     const h = e.s ? new URL(String(e.s)).hostname.toLowerCase() : "";
     source = h && !HOSTS.test(h) ? h.slice(0, 100) : null;
   } catch { source = null; }
-  return { kind, page, ref, role, source, mobile: e.m === true };
+  const campaign = typeof e.c === "string" && CAMPAIGN.test(e.c) ? e.c : null;
+  const channel = typeof e.h === "string" && CHANNELS.has(e.h) ? e.h : null;
+  return { kind, page, ref, role, source, mobile: e.m === true, campaign, channel };
 }
 
 Deno.serve(async (req: Request) => {
@@ -66,7 +74,7 @@ Deno.serve(async (req: Request) => {
   inWindow += kept.length;
   if (!kept.length || inWindow > 600) return ok;
   try {
-    await sql`insert into events.metric ${sql(kept, "kind", "page", "ref", "role", "source", "mobile")}`;
+    await sql`insert into events.metric ${sql(kept, "kind", "page", "ref", "role", "source", "mobile", "campaign", "channel")}`;
   } catch (e) {
     console.error("metric insert failed", (e as Error).message);
   }

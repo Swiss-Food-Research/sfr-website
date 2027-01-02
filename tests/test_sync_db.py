@@ -339,6 +339,35 @@ def test_usage_counts_expire_after_13_months(db):
         cur.execute("delete from events.metric")
 
 
+def test_marked_links_store_only_our_names_and_total_up(db):
+    with psycopg.connect(db, autocommit=True) as c, c.cursor() as cur:
+        ins = "insert into events.metric (kind, page, role, campaign, channel) values (%s, '/events/coming/', %s, %s, %s)"
+        name = "270204-ffs-0104"
+        for row in (("view", "visitor", name, "linkedin"), ("view", "member", name, "linkedin"), ("register", "visitor", name, "linkedin"),
+                    ("registered", "visitor", name, "linkedin"), ("view", "staff", name, "linkedin"),
+                    ("view", "visitor", name, "newsletter"), ("view", "visitor", None, None)):
+            cur.execute(ins, row)
+        for bad in (("first-last", None), ("270204-ffs", "First Last"), ("x" * 200, None)):
+            with pytest.raises(psycopg.errors.CheckViolation):
+                cur.execute(ins, ("view", "visitor") + bad)
+        cur.execute("""insert into events.event (source, monday_item_id, kind, title_src, event_date, slug, published) values
+                       ('monday', 880001, 'sfr', 'Coming', current_date + 9, 'coming', true),
+                       ('monday', 880002, 'sfr', 'Hidden', current_date + 9, 'hidden', false),
+                       ('monday', 880003, 'sfr', 'Long ago', current_date - 90, 'long-ago', true)""")
+        cur.execute("insert into events.metric (kind, page, role, campaign, channel) values ('view', '/en/', 'visitor', %s, 'print')", [name])
+        cur.execute("select public.marked_links_report()")
+        got = cur.fetchone()[0]
+        assert got["links"] == [{"page": "coming", "campaign": name, "channel": "linkedin", "visits": 2, "opened": 1, "registered": 1},
+                                {"page": "coming", "campaign": name, "channel": "newsletter", "visits": 1, "opened": 0, "registered": 0}]
+        assert got["pages"].get("880001") == "coming" and not {"880002", "880003"} & set(got["pages"])
+        cur.execute("delete from events.event where monday_item_id between 880001 and 880003")
+        cur.execute("""select has_function_privilege('anon', 'public.marked_links_report()', 'execute'),
+                              has_function_privilege('authenticated', 'public.marked_links_report()', 'execute'),
+                              has_function_privilege('service_role', 'public.marked_links_report()', 'execute')""")
+        assert cur.fetchone() == (False, False, True)
+        cur.execute("delete from events.metric")
+
+
 def test_pulse_shows_only_clean_relevant_stories_and_counts_votes(db):
     with psycopg.connect(db, autocommit=True) as c:
         c.execute("""

@@ -35,6 +35,16 @@
      the referring site and mobile or not. No cookie, no visitor id, nothing about the person.
      Sent in the background with sendBeacon; waits up to 2.5 s for the sign-in check so the role
      is known. Browsers driven by automation are not counted. */
+  /* Marked links (?utm_campaign=270204-ffs-0104&utm_source=linkedin): the name of the post or mailing and its
+     channel, read once here because the events filter rewrites the address below. Only names built by our
+     rule and channels on this list pass (the same rule stands in functions/metric); everything else in the
+     address is ignored. Kept for this page only, so a visitor who moves on loses the name. */
+  var CHANNELS = ["linkedin", "newsletter", "website", "partner", "association", "media", "print", "personal", "members", "invitation"];
+  var mMark = (function () {
+    var q = new URLSearchParams(location.search), c = q.get("utm_campaign") || "", h = q.get("utm_source") || "";
+    return { c: /^\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])-[a-z][a-z0-9]{1,11}(-\d{4})?$/.test(c) ? c : null,
+      h: CHANNELS.indexOf(h) >= 0 ? h : null };
+  })();
   var MFN = cfg.supabaseUrl + "/functions/v1/metric";
   var mRole = "visitor", mReady = false, mQueue = [], mTimer = null;
   var mOn = !!(cfg.supabaseUrl && navigator.sendBeacon && !navigator.webdriver);
@@ -50,6 +60,8 @@
   function track(kind, ref, withSource) {
     if (!mOn) return;
     var e = { k: kind, p: location.pathname, r: ref || null, m: mMobile };
+    if (mMark.c) e.c = mMark.c;
+    if (mMark.h) e.h = mMark.h;
     if (withSource && document.referrer) { try { e.s = new URL(document.referrer).origin; } catch (x) { /* none */ } }
     mQueue.push(e);
     if (!mReady) return;
@@ -387,6 +399,10 @@
       document.head.appendChild(el);
     });
   }
+  // The forms report when an order is finished. Only that it happened is counted. The report also holds what
+  // the person entered; that is neither read nor sent. If a form stops reporting, registering still works.
+  function finished() { track("registered", mSlug); }
+  var listening = false;       // once, also when the form is opened again after a failed load
   function openRegistration() {
     if (!reg) return;
     reg.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -397,6 +413,8 @@
     box.innerHTML = '<p class="muted">Loading the registration form ...</p>';
     var ref = reg.dataset.ref, done;
     if (reg.dataset.provider === "tito") {
+      window.tito = window.tito || function () { (window.tito.q = window.tito.q || []).push(arguments); };
+      if (!listening) { listening = true; window.tito("on:registration:finished", finished); }
       done = loadScript("https://js.tito.io/v2").then(function () {
         box.innerHTML = "";
         var w = document.createElement("tito-widget");
@@ -407,7 +425,7 @@
       done = loadScript("https://www.eventbrite.com/static/widgets/eb_widgets.js").then(function () {
         box.innerHTML = '<div id="eb-widget"></div>';
         window.EBWidgets.createWidget({ widgetType: "checkout", eventId: ref,
-          iframeContainerId: "eb-widget", iframeContainerHeight: 640 });
+          iframeContainerId: "eb-widget", iframeContainerHeight: 640, onOrderComplete: finished });
       });
     }
     done.then(function () {

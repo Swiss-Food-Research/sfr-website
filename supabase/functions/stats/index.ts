@@ -82,6 +82,12 @@ Deno.serve(async (req: Request) => {
       from events.metric where ${W}`;
     const sources = await sql`select source, count(*)::int views from events.metric
       where kind='view' and source is not null and ${W} group by 1 order by 2 desc limit 10`;
+    // Marked links: totals per post or mailing and channel. Counts, not journeys: a visitor who moves on loses the name.
+    const marked = await sql`select campaign, channel, count(*) filter (where kind='view')::int views,
+        count(*) filter (where kind='register')::int registers,
+        count(*) filter (where kind='registered')::int registered
+      from events.metric where (campaign is not null or channel is not null) and ${W}
+      group by 1, 2 order by 5 desc, 3 desc, 1, 2 limit 60`;
     const [dev] = await sql`select count(*) filter (where mobile)::int mobile, count(*) filter (where not mobile)::int desktop
       from events.metric where kind='view' and ${W}`;
     // Pulse: refs are "<story id>|<title>", for clicks to an original "<domain>|<story id>|<title>"
@@ -147,7 +153,7 @@ Deno.serve(async (req: Request) => {
       where l.ok and left(l.tool, 1) <> '_' and ${W} group by l.domain order by 2 desc limit 20`;
     return json(req, 200, { from, to, totals, daily, roles, events, ads, mail, home, services, searches, filters,
       pages, languages, team, membership, switches, members: memberClicks,
-      knowledge: { ...kn, topics }, sources, devices: dev,
+      knowledge: { ...kn, topics }, sources, marked, devices: dev,
       pulse: { ...plTotals, stories_top: plStories, outlets: plOutlets, filters: plFilters, searches: plSearches },
       connector: { ...cx, tools: cxTools, organisations_top: cxOrgs } });
   } catch (e) {
